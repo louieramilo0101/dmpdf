@@ -1,0 +1,17 @@
+{
+  "name": "dmpdf Professional Reader",
+  "short_name": "dmpdf",
+  "description": "Premium PDF reading workspace with tools and dark mode.",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#7c3aed",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>dmpdf | Professional Workspace</title>
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#7c3aed">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="icon.png">
+    <link rel="manifest" href="manifest.json">
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- PDF.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- Lucide Icons for professional look -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        :root {
+            --primary: #7c3aed; /* Royal Purple */
+            --primary-hover: #6d28d9;
+            --bg-dark: #0f172a;
+            --bg-card: #1e293b;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border: #334155;
+            --glass: rgba(30, 41, 59, 0.7);
+            --sidebar-width: 260px;
+            --header-height: 64px;
+        }
+
+        * {
+            box-sizing: border-box;
+            scrollbar-width: thin;
+            scrollbar-color: var(--primary) transparent;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Glassmorphism Header */
+        header {
+            height: var(--header-height);
+            background: var(--glass);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            z-index: 100;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 700;
+            font-size: 1.2rem;
+            color: var(--primary);
+            cursor: pointer;
+        }
+
+        .toolbar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn {
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--text-main);
+            padding: 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .btn:hover {
+            background: var(--bg-card);
+            border-color: var(--border);
+            color: var(--primary);
+        }
+
+        .btn.active {
+            background: var(--primary);
+            color: white;
+        }
+
+        /* Main Layout */
+        .workspace {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Sidebar */
+        aside {
+            width: var(--sidebar-width);
+            background: var(--bg-dark);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            overflow: hidden;
+            flex-shrink: 0;
+            z-index: 10;
+        }
+
+        aside.collapsed {
+            width: 0;
+            margin-left: calc(-1 * var(--sidebar-width));
+            border-right-width: 0;
+            opacity: 0;
+        }
+
+        .sidebar-header {
+            padding: 16px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border);
+        }
+
+        #thumbnails {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .thumb-wrapper {
+            cursor: pointer;
+            transition: transform 0.2s;
+            position: relative;
+        }
+
+        .thumb-wrapper:hover {
+            transform: scale(1.02);
+        }
+
+        .thumb-wrapper.active {
+            outline: 2px solid var(--primary);
+            outline-offset: 4px;
+            border-radius: 4px;
+        }
+
+        .thumb-wrapper canvas {
+            width: 100%;
+            height: auto;
+            border-radius: 4px;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+        }
+
+        .thumb-label {
+            text-align: center;
+            font-size: 0.75rem;
+            margin-top: 4px;
+            color: var(--text-muted);
+        }
+
+        /* Viewer Area */
+        main {
+            flex: 1;
+            overflow: auto;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: #0f172a; /* Slightly darker than sidebar */
+        }
+
+        #viewer {
+            display: flex;
+            flex-direction: column;
+            gap: 32px;
+            max-width: 1000px;
+            width: 100%;
+        }
+
+        .page-container {
+            position: relative;
+            background: transparent;
+            box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.3), 0 8px 10px -6px rgb(0 0 0 / 0.3);
+            border-radius: 4px;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+        }
+
+        .dark-mode .page-container {
+            background: #000; /* Blends with inverted canvas */
+        }
+
+        .dark-mode .page-container canvas {
+            filter: invert(0.9) hue-rotate(180deg) brightness(1.1) contrast(1.1);
+        }
+
+        .text-layer {
+            position: absolute;
+            left: 0;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            color: transparent;
+            pointer-events: auto;
+        }
+
+        .text-layer > span {
+            color: transparent;
+            position: absolute;
+            white-space: pre;
+            cursor: text;
+            transform-origin: 0% 0%;
+        }
+
+        /* File Upload Dropzone */
+        #drop-zone {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 400px;
+            height: 250px;
+            border: 2px dashed var(--border);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            background: var(--bg-card);
+            cursor: pointer;
+            transition: border-color 0.3s;
+        }
+
+        #drop-zone:hover {
+            border-color: var(--primary);
+        }
+
+        #drop-zone i {
+            color: var(--primary);
+            width: 48px;
+            height: 48px;
+        }
+
+        #drop-zone h3 { margin: 0; font-size: 1.1rem; }
+        #drop-zone p { margin: 0; color: var(--text-muted); font-size: 0.875rem; }
+
+        .hidden { display: none !important; }
+
+        /* Zoom Controls */
+        .zoom-controls {
+            display: flex;
+            align-items: center;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 2px;
+        }
+
+        #zoom-percent {
+            width: 60px;
+            text-align: center;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+
+        /* Search Bar */
+        .search-container {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        #search-input {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 8px 12px 8px 40px;
+            color: var(--text-main);
+            outline: none;
+            width: 200px;
+            transition: width 0.3s;
+        }
+
+        #search-input:focus {
+            width: 300px;
+            border-color: var(--primary);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 12px;
+            color: var(--text-muted);
+        }
+
+        /* Scroll Progress Bar */
+        #progress-bar {
+            position: fixed;
+            top: var(--header-height);
+            left: 0;
+            height: 3px;
+            background: var(--primary);
+            width: 0%;
+            z-index: 1001;
+            box-shadow: 0 0 10px var(--primary);
+            transition: width 0.1s;
+        }
+
+        /* Tooltip style */
+        [data-tooltip] { position: relative; }
+        [data-tooltip]::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: -35px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+            border: 1px solid var(--border);
+        }
+        [data-tooltip]:hover::after { opacity: 1; }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            :root {
+                --sidebar-width: 100%;
+                --header-height: auto;
+            }
+
+            header {
+                flex-direction: column;
+                height: auto;
+                padding: 12px;
+                gap: 12px;
+            }
+
+            .toolbar {
+                width: 100%;
+                justify-content: center;
+                flex-wrap: wrap;
+            }
+
+            .logo {
+                margin-bottom: 4px;
+            }
+
+            aside {
+                position: fixed;
+                left: 0;
+                top: 0;
+                bottom: 0;
+                z-index: 1002;
+                box-shadow: 20px 0 50px rgba(0,0,0,0.5);
+                transform: translateX(-100%);
+            }
+
+            aside:not(.collapsed) {
+                transform: translateX(0);
+            }
+
+            main {
+                padding: 10px;
+            }
+
+            #viewer {
+                gap: 10px;
+            }
+
+            .search-container #search-input {
+                width: 140px;
+            }
+            .search-container #search-input:focus {
+                width: 180px;
+            }
+
+            #drop-zone {
+                width: 90%;
+            }
+        }
+    </style>
+</head>
+<body class="dark-mode">
+
+    <div id="progress-bar"></div>
+
+    <header>
+        <div class="logo" id="reload-btn">
+            <i data-lucide="file-text"></i>
+            <span>dmpdf</span>
+        </div>
+
+        <div class="toolbar">
+            <button class="btn" id="toggle-sidebar" data-tooltip="Toggle Sidebar">
+                <i data-lucide="sidebar"></i>
+            </button>
+            <div class="zoom-controls">
+                <button class="btn" id="zoom-out"><i data-lucide="minus"></i></button>
+                <span id="zoom-percent">100%</span>
+                <button class="btn" id="zoom-in"><i data-lucide="plus"></i></button>
+            </div>
+            <button class="btn" id="rotate-btn" data-tooltip="Rotate 90°">
+                <i data-lucide="rotate-cw"></i>
+            </button>
+            <div class="search-container">
+                <i data-lucide="search" class="search-icon"></i>
+                <input type="text" id="search-input" placeholder="Search document...">
+            </div>
+        </div>
+
+        <div class="toolbar">
+            <button class="btn" id="highlight-btn" data-tooltip="Toggle Highlight Mode">
+                <i data-lucide="highlighter"></i>
+            </button>
+            <button class="btn" id="undo-btn" data-tooltip="Undo Last Highlight">
+                <i data-lucide="undo-2"></i>
+            </button>
+            <button class="btn" id="note-btn" data-tooltip="Add Sticky Note">
+                <i data-lucide="sticky-note"></i>
+            </button>
+            <button class="btn" id="toggle-dark" data-tooltip="Dark Mode">
+                <i data-lucide="moon"></i>
+            </button>
+            <label for="file-upload" class="btn active" data-tooltip="Open File">
+                <i data-lucide="upload"></i>
+                <input type="file" id="file-upload" class="hidden" accept="application/pdf">
+            </label>
+            <button class="btn" id="print-btn" data-tooltip="Print Document">
+                <i data-lucide="printer"></i>
+            </button>
+        </div>
+    </header>
+
+    <div class="workspace">
+        <aside id="sidebar">
+            <div class="sidebar-header">Thumbnails</div>
+            <div id="thumbnails"></div>
+        </aside>
+
+        <main id="main-content">
+            <div id="drop-zone">
+                <i data-lucide="file-up"></i>
+                <h3>Drop your PDF here</h3>
+                <p>or click to browse files</p>
+            </div>
+            <div id="viewer" class="hidden"></div>
+        </main>
+    </div>
+
+    <style>
+        /* Annotation Styles */
+        .highlight-mark {
+            background: rgba(124, 58, 237, 0.4);
+            border-bottom: 2px solid var(--primary);
+            color: #fff !important;
+        }
+        
+        .sticky-note {
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            background: var(--primary);
+            color: white;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: move;
+            z-index: 10;
+            box-shadow: 0 4px 6px rgb(0 0 0 / 0.3);
+        }
+
+        .note-popover {
+            position: absolute;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            padding: 12px;
+            border-radius: 8px;
+            width: 200px;
+            z-index: 100;
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.5);
+        }
+
+        .note-popover textarea {
+            width: 100%;
+            background: transparent;
+            border: none;
+            color: var(--text-main);
+            resize: none;
+            outline: none;
+            font-family: inherit;
+            font-size: 0.875rem;
+        }
+    </style>
+
+    <script>
+        // Global State Logic - Fixing the "Vanishing Bug" by using a robust controller
+        class ElitePDF {
+            constructor() {
+                this.pdfDoc = null;
+                this.scale = 1.25;
+                this.rotation = 0;
+                this.currentPage = 1;
+                this.isDarkMode = true;
+                this.isSidebarOpen = true;
+                this.isAddingNote = false;
+                this.isHighlightMode = false;
+                this.highlightStack = [];
+                this.annotations = [];
+
+                this.initIcons();
+                this.initListeners();
+            }
+
+            initIcons() {
+                lucide.createIcons();
+            }
+
+            initListeners() {
+                const fileInput = document.getElementById('file-upload');
+                const dropZone = document.getElementById('drop-zone');
+
+                fileInput.onchange = (e) => this.handleFile(e.target.files[0]);
+                dropZone.onclick = () => fileInput.click();
+                dropZone.ondragover = (e) => { e.preventDefault(); dropZone.style.borderColor = 'var(--primary)'; };
+                dropZone.ondragleave = () => { dropZone.style.borderColor = 'var(--border)'; };
+                dropZone.ondrop = (e) => {
+                    e.preventDefault();
+                    this.handleFile(e.dataTransfer.files[0]);
+                };
+
+                document.getElementById('zoom-in').onclick = () => this.updateZoom(0.1);
+                document.getElementById('zoom-out').onclick = () => this.updateZoom(-0.1);
+                document.getElementById('rotate-btn').onclick = () => this.rotateDocument();
+                document.getElementById('toggle-dark').onclick = () => this.toggleDarkMode();
+                document.getElementById('toggle-sidebar').onclick = () => this.toggleSidebar();
+                document.getElementById('print-btn').onclick = () => window.print();
+                
+                document.getElementById('highlight-btn').onclick = () => {
+                    this.isHighlightMode = !this.isHighlightMode;
+                    document.getElementById('highlight-btn').classList.toggle('active', this.isHighlightMode);
+                    if (this.isHighlightMode) {
+                        this.isAddingNote = false;
+                        document.getElementById('note-btn').classList.remove('active');
+                    }
+                };
+
+                document.getElementById('undo-btn').onclick = () => this.undoLastHighlight();
+
+                document.getElementById('note-btn').onclick = () => {
+                    this.isAddingNote = !this.isAddingNote;
+                    document.getElementById('note-btn').classList.toggle('active', this.isAddingNote);
+                    if (this.isAddingNote) {
+                        this.isHighlightMode = false;
+                        document.getElementById('highlight-btn').classList.remove('active');
+                    }
+                };
+
+                document.getElementById('viewer').onclick = (e) => {
+                    if (this.isAddingNote) this.placeNote(e);
+                };
+
+                document.getElementById('viewer').onmouseup = () => {
+                    if (this.isHighlightMode) {
+                        this.highlightSelection();
+                    }
+                };
+
+                // Smooth Scroll Throttling
+                document.getElementById('main-content').onscroll = (e) => {
+                    this.updateProgress(e.target);
+                    this.detectCurrentPage(e.target);
+                };
+
+                // Search logic
+                document.getElementById('search-input').oninput = (e) => this.handleSearch(e.target.value);
+            }
+
+            async handleFile(file) {
+                if (!file || file.type !== 'application/pdf') return;
+                
+                document.getElementById('drop-zone').innerHTML = `
+                    <div style="text-align:center">
+                        <i data-lucide="loader-2" class="animate-spin" style="width:40px;height:40px;color:var(--primary)"></i>
+                        <h3>Processing Document...</h3>
+                    </div>
+                `;
+                this.initIcons();
+
+                try {
+                    const arrayBuffer = await file.arrayBuffer();
+                    this.pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                    
+                    document.getElementById('drop-zone').classList.add('hidden');
+                    document.getElementById('viewer').classList.remove('hidden');
+                    
+                    this.renderDocument();
+                    this.renderThumbnails();
+                } catch (err) {
+                    console.error("PDF Load Error:", err);
+                    alert("Error loading PDF. Please ensure it's a valid file.");
+                }
+            }
+
+            async renderDocument() {
+                const viewer = document.getElementById('viewer');
+                viewer.innerHTML = '';
+                
+                for (let i = 1; i <= this.pdfDoc.numPages; i++) {
+                    const pageContainer = document.createElement('div');
+                    pageContainer.className = 'page-container';
+                    pageContainer.id = `page-${i}`;
+                    viewer.appendChild(pageContainer);
+
+                    await this.renderPage(i, pageContainer);
+                    
+                    // Force container to match canvas width to prevent "white side" overflow
+                    const canvas = pageContainer.querySelector('canvas');
+                    if (canvas) pageContainer.style.width = `${canvas.width}px`;
+                }
+            }
+
+            async renderPage(pageNumber, container) {
+                const page = await this.pdfDoc.getPage(pageNumber);
+                const viewport = page.getViewport({ scale: this.scale, rotation: this.rotation });
+
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d');
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+
+                const textLayerDiv = document.createElement('div');
+                textLayerDiv.className = 'text-layer';
+                textLayerDiv.style.width = `${viewport.width}px`;
+                textLayerDiv.style.height = `${viewport.height}px`;
+
+                container.appendChild(canvas);
+                container.appendChild(textLayerDiv);
+
+                await page.render({ canvasContext: context, viewport: viewport }).promise;
+
+                const textContent = await page.getTextContent();
+                pdfjsLib.renderTextLayer({
+                    textContent: textContent,
+                    container: textLayerDiv,
+                    viewport: viewport,
+                    textDivs: []
+                });
+            }
+
+            async renderThumbnails() {
+                const thumbContainer = document.getElementById('thumbnails');
+                thumbContainer.innerHTML = '';
+
+                for (let i = 1; i <= this.pdfDoc.numPages; i++) {
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'thumb-wrapper';
+                    wrapper.id = `thumb-${i}`;
+                    wrapper.onclick = () => document.getElementById(`page-${i}`).scrollIntoView({ behavior: 'smooth' });
+
+                    const page = await this.pdfDoc.getPage(i);
+                    const viewport = page.getViewport({ scale: 0.25 });
+                    
+                    const canvas = document.createElement('canvas');
+                    canvas.height = viewport.height;
+                    canvas.width = viewport.width;
+                    
+                    wrapper.appendChild(canvas);
+                    wrapper.innerHTML += `<div class="thumb-label">${i}</div>`;
+                    thumbContainer.appendChild(wrapper);
+
+                    const context = canvas.getContext('2d');
+                    await page.render({ canvasContext: context, viewport: viewport }).promise;
+                }
+                this.updateActiveThumb();
+            }
+
+            updateZoom(delta) {
+                this.scale = Math.round((this.scale + delta) * 10) / 10;
+                this.scale = Math.max(0.5, Math.min(3.0, this.scale));
+                document.getElementById('zoom-percent').textContent = `${Math.round(this.scale * 100)}%`;
+                if (this.pdfDoc) this.renderDocument();
+            }
+
+            rotateDocument() {
+                this.rotation = (this.rotation + 90) % 360;
+                if (this.pdfDoc) {
+                    this.renderDocument();
+                    this.renderThumbnails();
+                }
+            }
+
+            toggleDarkMode() {
+                this.isDarkMode = !this.isDarkMode;
+                document.body.classList.toggle('dark-mode', this.isDarkMode);
+                document.getElementById('toggle-dark').innerHTML = this.isDarkMode ? 
+                    '<i data-lucide="moon"></i>' : '<i data-lucide="sun"></i>';
+                this.initIcons();
+            }
+
+            toggleSidebar() {
+                this.isSidebarOpen = !this.isSidebarOpen;
+                document.getElementById('sidebar').classList.toggle('collapsed', !this.isSidebarOpen);
+            }
+
+            updateProgress(main) {
+                const progress = (main.scrollTop / (main.scrollHeight - main.clientHeight)) * 100;
+                document.getElementById('progress-bar').style.width = `${progress}%`;
+            }
+
+            detectCurrentPage(main) {
+                const pages = document.querySelectorAll('.page-container');
+                let current = 1;
+                pages.forEach((page, index) => {
+                    const rect = page.getBoundingClientRect();
+                    if (rect.top < window.innerHeight / 2 && rect.bottom > window.innerHeight / 2) {
+                        current = index + 1;
+                    }
+                });
+                if (this.currentPage !== current) {
+                    this.currentPage = current;
+                    this.updateActiveThumb();
+                }
+            }
+
+            updateActiveThumb() {
+                document.querySelectorAll('.thumb-wrapper').forEach(t => t.classList.remove('active'));
+                const active = document.getElementById(`thumb-${this.currentPage}`);
+                if (active) {
+                    active.classList.add('active');
+                    active.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            }
+
+            highlightSelection() {
+                const selection = window.getSelection();
+                if (!selection.rangeCount || selection.isCollapsed) return;
+
+                const range = selection.getRangeAt(0);
+                const span = document.createElement('span');
+                span.className = 'highlight-mark';
+                
+                try {
+                    // Only surround if it won't break the DOM structure significantly
+                    // (surroundContents can fail if ranges partial-overlap nodes)
+                    range.surroundContents(span);
+                    this.highlightStack.push(span);
+                    selection.removeAllRanges();
+                } catch (e) {
+                    console.warn("Could not wrap selection:", e);
+                    // Fallback: wrap individual nodes if it's a multi-node selection
+                    // For now, we'll keep it simple as PDF text layers are mostly flat
+                }
+            }
+
+            undoLastHighlight() {
+                const last = this.highlightStack.pop();
+                if (last && last.parentNode) {
+                    const parent = last.parentNode;
+                    while (last.firstChild) {
+                        parent.insertBefore(last.firstChild, last);
+                    }
+                    parent.removeChild(last);
+                    parent.normalize();
+                }
+            }
+
+            placeNote(e) {
+                const rect = e.target.closest('.page-container')?.getBoundingClientRect();
+                if (!rect) return;
+
+                const note = document.createElement('div');
+                note.className = 'sticky-note';
+                note.innerHTML = '<i data-lucide="message-square" style="width:14px;height:14px"></i>';
+                note.style.left = `${e.clientX - rect.left - 12}px`;
+                note.style.top = `${e.clientY - rect.top - 12}px`;
+
+                const popover = document.createElement('div');
+                popover.className = 'note-popover hidden';
+                popover.innerHTML = '<textarea placeholder="Write a note..."></textarea>';
+                
+                note.onclick = (event) => {
+                    event.stopPropagation();
+                    popover.classList.toggle('hidden');
+                    popover.querySelector('textarea').focus();
+                };
+
+                e.target.closest('.page-container').appendChild(note);
+                note.appendChild(popover);
+                
+                this.isAddingNote = false;
+                document.getElementById('note-btn').classList.remove('active');
+                this.initIcons();
+            }
+
+            handleSearch(term) {
+                const spans = document.querySelectorAll('.text-layer span');
+                spans.forEach(s => {
+                    s.style.background = 'transparent';
+                    s.style.color = 'transparent';
+                });
+
+                if (!term) return;
+                const regex = new RegExp(term, 'gi');
+                spans.forEach(span => {
+                    if (span.textContent.match(regex)) {
+                        span.style.background = 'rgba(124, 58, 237, 0.4)';
+                        span.style.color = '#fff';
+                        span.style.borderRadius = '2px';
+                    }
+                });
+            }
+        }
+
+        const app = new ElitePDF();
+
+        // Register Service Worker for PWA
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                    .then(reg => console.log('Service Worker registered:', reg.scope))
+                    .catch(err => console.log('Service Worker registration failed:', err));
+            });
+        }
+    </script>
+</body>
+</html>
+</body>
+</html>
